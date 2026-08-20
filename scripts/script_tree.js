@@ -12,13 +12,21 @@ const {isArray} = Array;
     }]
   }
 
+  @throws
+  <Error>
+
   @returns
   {
     hash: <Hash of Tree Hex Encoded String>
   }
 */
 module.exports = ({branches}) => {
-  const [leftBranch, rightBranch] = branches;
+  const [leftBranch, rightBranch, extraBranch] = branches;
+
+  // Tree levels are pairs, deeper trees are given as nested branches
+  if (!!extraBranch) {
+    throw new Error('ExpectedMaximumOfTwoBranchesToDeriveScriptTree');
+  }
 
   // Exit early and recurse down when looking for a script to hash
   if (!rightBranch && isArray(leftBranch)) {

@@ -16,6 +16,9 @@ Assemble a control block for a leaf script spend
       script_branches: <Script Branches Object>
     }
 
+    @throws
+    <Error>
+
     @returns
     {
       block: <Control Block Hex String>
@@ -31,6 +34,9 @@ Hash a tree of scripts
         [version]: <Leaf Version Number>
       }]
     }
+
+    @throws
+    <Error>
 
     @returns
     {
@@ -79,6 +85,37 @@ Tweak hash
     @returns
     {
       hash: <Tagged Tweak Hash Hex String>
+    }
+
+### `v1HashToSign`
+
+Calculate the v1 transaction hash to sign
+
+Spends are the previous outputs being spent, in transaction input order
+
+A leaf is only expected when signing for a script path spend
+
+    {
+      [annex]: <Annex With Leading Annex Byte Hex String>
+      [leaf]: {
+        script: <Spending Leaf Script Hex String>
+        [version]: <Spending Leaf Script Version Number>
+      }
+      [sighash]: <Signature Hash Type Number>
+      spends: [{
+        script: <Spending Output Script Hex String>
+        tokens: <Spending Output Tokens Number>
+      }]
+      transaction: <Raw Transaction Hex String>
+      vin: <Signing Transaction Input Index Number>
+    }
+
+    @throws
+    <Error>
+
+    @returns
+    {
+      hash: <Hash to Sign Hex String>
     }
 
 ### `v1OutputScript`

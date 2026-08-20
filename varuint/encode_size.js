@@ -37,7 +37,8 @@ module.exports = ({number}) => {
 
   case lengthFor64Bit:
     buffer.writeUInt8(markerFor64Bit);
-    buffer.writeBigInt64LE(BigInt(number), markerLength);
+    buffer.writeBigUInt64LE(BigInt(number), markerLength);
+    break;
 
   default:
     buffer.writeUInt8(number);

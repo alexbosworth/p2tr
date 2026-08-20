@@ -20,6 +20,9 @@ const parity = key => key.startsWith('03') ? 1 : 0;
     script_branches: <Script Branches Object>
   }
 
+  @throws
+  <Error>
+
   @returns
   {
     block: <Control Block Hex String>

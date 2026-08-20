@@ -1,5 +1,6 @@
 const {deepEqual} = require('node:assert').strict;
 const test = require('node:test');
+const {throws} = require('node:assert').strict;
 
 const {controlBlock} = require('./../../');
 
@@ -133,13 +134,35 @@ const tests = [
       block: 'c0e0dfe2300b0dd746a3f8674dfd4525623639042569d829c7f0eed9602d263e6fffe578e9ea769027e4f5a3de40732f75a88a6353a09d767ddeb66accef85e553',
     },
   },
+  {
+    args: {
+      external_key: '02712447206d7a5238acc7ff53fbe94a3b64539ad291c7cdbc490b7577e4b17df5',
+      leaf_script: '51',
+      script_branches: [{script: '51'}, {script: '52'}],
+    },
+    description: 'Derive control block with the default internal key',
+    expected: {
+      block: 'c050929b74c1a04954b78b4b6035e97a5e078a5a0f28ec96d547bfee9ace803ac0c276fef1386890619b80e10a4a328572d97493add269df1a15a7f89f8ae8ec09',
+    },
+  },
+  {
+    args: {
+      external_key: '02712447206d7a5238acc7ff53fbe94a3b64539ad291c7cdbc490b7577e4b17df5',
+      leaf_script: '51',
+      script_branches: [{script: '51'}, {script: '52'}, {script: '53'}],
+    },
+    description: 'A maximum of two branches are expected in a tree level',
+    error: 'ExpectedMaximumOfTwoBranchesToDeriveScriptTree',
+  },
 ];
 
 tests.forEach(({args, description, error, expected}) => {
   return test(description, (t, end) => {
-    const res = controlBlock(args);
-
-    deepEqual(res, expected, 'Got expected result');
+    if (!!error) {
+      throws(() => controlBlock(args), new Error(error), 'Got expected err');
+    } else {
+      deepEqual(controlBlock(args), expected, 'Got expected result');
+    }
 
     return end();
   });

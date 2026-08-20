@@ -3,6 +3,7 @@ const {hashForTree} = require('./scripts');
 const {leafHash} = require('./scripts');
 const {signHash} = require('./keys');
 const {tweakHash} = require('./keys');
+const {v1HashToSign} = require('./transactions');
 const {v1OutputScript} = require('./scripts');
 
 module.exports = {
@@ -11,5 +12,6 @@ module.exports = {
   leafHash,
   signHash,
   tweakHash,
+  v1HashToSign,
   v1OutputScript,
 };

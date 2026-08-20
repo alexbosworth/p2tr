@@ -1,5 +1,6 @@
 const {deepEqual} = require('node:assert').strict;
 const test = require('node:test');
+const {throws} = require('node:assert').strict;
 
 const {hashForTree} = require('./../../');
 
@@ -74,13 +75,20 @@ const tests = [
       hash: '2f6b2c5397b6d68ca18e09a3f05161668ffe93a988582d55c6f07bd5b3329def',
     },
   },
+  {
+    args: {branches: [{script: '51'}, {script: '52'}, {script: '53'}]},
+    description: 'A maximum of two branches are expected in a tree level',
+    error: 'ExpectedMaximumOfTwoBranchesToDeriveHashForTree',
+  },
 ];
 
 tests.forEach(({args, description, error, expected}) => {
   return test(description, (t, end) => {
-    const res = hashForTree(args);
-
-    deepEqual(res, expected, 'Got expected result');
+    if (!!error) {
+      throws(() => hashForTree(args), new Error(error), 'Got expected err');
+    } else {
+      deepEqual(hashForTree(args), expected, 'Got expected result');
+    }
 
     return end();
   });

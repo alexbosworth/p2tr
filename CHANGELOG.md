@@ -1,5 +1,13 @@
 # Versions
 
+## 3.0.0
+
+- `v1HashToSign`: Add method to calculate the v1 transaction hash to sign
+
+### Breaking Changes
+
+- Node 22 or higher is now required
+
 ## 2.0.0
 
 ### Breaking Changes

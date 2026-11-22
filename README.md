@@ -8,8 +8,12 @@ Utility methods for working with Pay to Taproot outputs
 
 Assemble a control block for a leaf script spend
 
+The external key is expected to be a compressed key to indicate its parity
+
+Script branches are expected to be scripts or arrays of one or two branches
+
     {
-      external_key: <External Public Key Hex String>
+      external_key: <External Compressed Public Key Hex String>
       [internal_key]: <Internal Public Key Hex String>
       leaf_script: <Leaf Script Hex String>
       [leaf_version]: <Leaf Script Version Number>
@@ -27,6 +31,8 @@ Assemble a control block for a leaf script spend
 ### `hashForTree`
 
 Hash a tree of scripts
+
+Branches are expected to be scripts or arrays of one or two branches
 
     {
       branches: [{
@@ -47,10 +53,15 @@ Hash a tree of scripts
 
 Hash for leaf script
 
+Leaf versions are expected to be even and not 80, the annex tag
+
     {
       script: <Script Hex String>
       [version]: <Leaf Version Number>
     }
+
+    @throws
+    <Error>
 
     @returns
     {
@@ -61,6 +72,8 @@ Hash for leaf script
 
 Sign with a tweaked private key
 
+Public keys are expected to match the private key, compressed or x-only
+
     {
       [hash]: <Tweak Hash Hex String>
       private_key: <Internal Private Key Hex String>
@@ -68,19 +81,27 @@ Sign with a tweaked private key
       sign_hash: <Hash to Sign Hex String>
     }
 
+    @throws
+    <Error>
+
     @returns
     {
-      signature: <Tweaked Private Key Hex String>
+      signature: <Signature Hex String>
     }
 
 ### `tweakHash`
 
 Tweak hash
 
+Public keys are expected to be compressed or x-only
+
     {
-      hash: <Hash Hex String>
+      [hash]: <Hash Hex String>
       public_key: <Public Key Hex String>
     }
+
+    @throws
+    <Error>
 
     @returns
     {
@@ -92,6 +113,8 @@ Tweak hash
 Calculate the v1 transaction hash to sign
 
 Spends are the previous outputs being spent, in transaction input order
+
+A spend is expected for every input, including with SIGHASH_ANYONECANPAY
 
 A leaf is only expected when signing for a script path spend
 
@@ -122,10 +145,15 @@ A leaf is only expected when signing for a script path spend
 
 Create a SegWit V1 Output Script
 
+The internal key is expected to be compressed or x-only
+
     {
       [hash]: <Hash Hex String>
       internal_key: <Internal Public Key Hex String>
     }
+
+    @throws
+    <Error>
 
     @returns
     {

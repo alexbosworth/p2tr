@@ -8,12 +8,20 @@ const defaultInternalKey = '50929b74c1a04954b78b4b6035e97a5e078a5a0f28ec96d547bf
 const defaultVersion = 192;
 const {from} = Buffer;
 const hexAsBuffer = hex => Buffer.from(hex, 'hex');
+const isExternal = n => isString(n) && /^0[23][0-9A-F]{64}$/i.test(n);
+const isKey = n => isString(n) && /^(0[23])?[0-9A-F]{64}$/i.test(n);
+const isString = n => typeof n === 'string';
 const parity = key => key.startsWith('03') ? 1 : 0;
+const shortKey = key => key.length === 32 ? key : key.subarray(1);
 
 /** Assemble a control block for a leaf script spend
 
+  The external key is expected to be a compressed key to indicate its parity
+
+  Script branches are expected to be scripts or arrays of one or two branches
+
   {
-    external_key: <External Public Key Hex String>
+    external_key: <External Compressed Public Key Hex String>
     [internal_key]: <Internal Public Key Hex String>
     leaf_script: <Leaf Script Hex String>
     [leaf_version]: <Leaf Script Version Number>
@@ -29,19 +37,36 @@ const parity = key => key.startsWith('03') ? 1 : 0;
   }
 */
 module.exports = args => {
-  const elements = concat([
-    from([(args.leaf_version || defaultVersion) | parity(args.external_key)]),
-    hexAsBuffer(args.internal_key || defaultInternalKey),
-  ]);
+  // The parity of the output key cannot be determined from an x-only key
+  if (!isExternal(args.external_key)) {
+    throw new Error('ExpectedCompressedExternalKeyToAssembleControlBlock');
+  }
 
-  const tree = scriptTree({branches: args.script_branches});
+  if (!!args.internal_key && !isKey(args.internal_key)) {
+    throw new Error('ExpectedInternalKeyHexStringToAssembleControlBlock');
+  }
 
   const {hash} = leafHash({
     script: args.leaf_script,
     version: args.leaf_version,
   });
 
-  const path = concat(findPath({hash, tree}).map(hexAsBuffer).reverse());
+  const tree = scriptTree({branches: args.script_branches});
 
-  return {block: bufferAsHex(concat([elements, path]))};
+  const path = findPath({hash, tree});
+
+  // Only a tree that is a single leaf has no path up to the root hash
+  if (!path.length && tree.hash !== hash) {
+    throw new Error('ExpectedLeafScriptInBranchesToAssembleControlBlock');
+  }
+
+  // Control blocks reference the internal key as an x-only public key
+  const elements = concat([
+    from([(args.leaf_version ?? defaultVersion) | parity(args.external_key)]),
+    shortKey(hexAsBuffer(args.internal_key || defaultInternalKey)),
+  ]);
+
+  const hashes = concat(path.map(hexAsBuffer).reverse());
+
+  return {block: bufferAsHex(concat([elements, hashes]))};
 };

@@ -1,5 +1,6 @@
 const {deepEqual} = require('node:assert').strict;
 const test = require('node:test');
+const {throws} = require('node:assert').strict;
 
 const method = require('./../../scripts/v1_output_script');
 
@@ -46,13 +47,37 @@ const tests = [
       script: '5120e4d810fd50586274face62b8a807eb9719cef49c04177cc6b76a9a4251d5450e',
     },
   },
+  {
+    args: {
+      hash: '5b75adecf53548f3ec6ad7d78383bf84cc57b55a3127c72b9a2481752dd88b',
+      internal_key: '02187791b6f712a8ea41c8ecdd0ee77fab3e85263b37e1ec18a3651926b3a6cf27',
+    },
+    description: 'A script tree hash is expected to be a hash hex string',
+    error: 'ExpectedScriptTreeHashHexStringToCalculateTweakHash',
+  },
+  {
+    args: {
+      internal_key: '187791b6f712a8ea41c8ecdd0ee77fab3e85263b37e1ec18a3651926b3a6cf27187791b6f712a8ea41c8ecdd0ee77fab3e85263b37e1ec18a3651926b3a6cf27',
+    },
+    description: 'A compressed or x only internal key is expected',
+    error: 'ExpectedPublicKeyHexStringToCalculateTweakHash',
+  },
+  {
+    args: {
+      internal_key: '0000000000000000000000000000000000000000000000000000000000000005',
+    },
+    description: 'An internal key that is a point on the curve is expected',
+    error: 'ExpectedValidInternalPublicKeyToDeriveV1OutputScript',
+  },
 ];
 
 tests.forEach(({args, description, error, expected}) => {
   return test(description, (t, end) => {
-    const res = method(args);
-
-    deepEqual(res, expected, 'Got expected result');
+    if (!!error) {
+      throws(() => method(args), new Error(error), 'Got expected err');
+    } else {
+      deepEqual(method(args), expected, 'Got expected result');
+    }
 
     return end();
   });

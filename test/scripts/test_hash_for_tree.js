@@ -4,6 +4,19 @@ const {throws} = require('node:assert').strict;
 
 const {hashForTree} = require('./../../');
 
+// Nest a script below a number of tree levels
+const nested = depth => [...Array(depth)].reduce(branch => {
+  return [branch, {script: '52'}];
+},
+{script: '51'});
+
+// Single element arrays that contain themselves
+const selfCycle = [];
+const pairCycle = [[]];
+
+selfCycle.push(selfCycle);
+pairCycle[0].push(pairCycle);
+
 const tests = [
   {
     args: {
@@ -78,7 +91,52 @@ const tests = [
   {
     args: {branches: [{script: '51'}, {script: '52'}, {script: '53'}]},
     description: 'A maximum of two branches are expected in a tree level',
-    error: 'ExpectedMaximumOfTwoBranchesToDeriveHashForTree',
+    error: 'ExpectedMaximumOfTwoBranchesToDeriveScriptTree',
+  },
+  {
+    args: {
+      branches: [[[{
+        script: '20d85a959b0290bf19bb89ed43c916be835475d013da4b362117393e25a48229b8ac',
+      }]]],
+    },
+    description: 'Derive tree hash for a script wrapped in single arrays',
+    expected: {
+      hash: '5b75adecf53548f3ec6ad7d78383bf84cc57b55a3127c72b9a2481752dd88b21',
+    },
+  },
+  {
+    args: {branches: {script: '51'}},
+    description: 'An array of branches is expected',
+    error: 'ExpectedArrayOfBranchesToDeriveScriptTree',
+  },
+  {
+    args: {branches: [{script: '51'}, []]},
+    description: 'Tree levels are expected to have branches',
+    error: 'ExpectedBranchesInTreeLevelToDeriveScriptTree',
+  },
+  {
+    args: {branches: [{script: '51'}, undefined]},
+    description: 'Branches are expected to be scripts',
+    error: 'ExpectedScriptHexStringToCalculateLeafHash',
+  },
+  {
+    args: {branches: nested(128)},
+    description: 'A tree can be as deep as the maximum depth',
+  },
+  {
+    args: {branches: nested(129)},
+    description: 'A tree cannot be deeper than the maximum depth',
+    error: 'ExpectedTreeDepthWithinLimitToDeriveScriptTree',
+  },
+  {
+    args: {branches: [selfCycle, {script: '51'}]},
+    description: 'A branch that contains itself is not expected',
+    error: 'ExpectedAcyclicBranchesToDeriveScriptTree',
+  },
+  {
+    args: {branches: [pairCycle, {script: '51'}]},
+    description: 'Branches that contain each other are not expected',
+    error: 'ExpectedAcyclicBranchesToDeriveScriptTree',
   },
 ];
 
@@ -86,6 +144,8 @@ tests.forEach(({args, description, error, expected}) => {
   return test(description, (t, end) => {
     if (!!error) {
       throws(() => hashForTree(args), new Error(error), 'Got expected err');
+    } else if (!expected) {
+      hashForTree(args);
     } else {
       deepEqual(hashForTree(args), expected, 'Got expected result');
     }

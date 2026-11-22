@@ -48,6 +48,19 @@ const spends = [
 
 const leafScript = '20d85a959b0290bf19bb89ed43c916be835475d013da4b362117393e25a48229b8ac';
 
+// Spends with the first spend swapped out for a different spend
+const withFirst = spend => [spend, ...spends.slice(1)];
+
+// Spends with a missing entry for the third input
+const sparseSpends = [...spends];
+
+delete sparseSpends[2];
+
+// Spends padded out to the maximum array length with missing entries
+const oversizedSpends = [...spends];
+
+oversizedSpends.length = 2 ** 32 - 1;
+
 const tests = [
   {
     args: {spends, transaction, sighash: 3, vin: 0},
@@ -198,12 +211,16 @@ const tests = [
     error: 'ExpectedArrayOfSpendsToCalculateV1HashToSign',
   },
   {
-    args: {transaction, spends: [{tokens: 1}], vin: 0},
+    args: {transaction, spends: withFirst({tokens: 1}), vin: 0},
     description: 'Spends are expected to have script hex strings',
     error: 'ExpectedSpendScriptHexStringsToCalculateV1HashToSign',
   },
   {
-    args: {transaction, spends: [{script: '51', tokens: 0.1}], vin: 0},
+    args: {
+      transaction,
+      spends: withFirst({script: '51', tokens: 0.1}),
+      vin: 0,
+    },
     description: 'Spends are expected to have tokens numbers',
     error: 'ExpectedSpendTokensNumbersToCalculateV1HashToSign',
   },
@@ -216,6 +233,55 @@ const tests = [
     args: {spends, transaction, vin: 0.5},
     description: 'An input index number is expected',
     error: 'ExpectedInputIndexNumberToCalculateV1HashToSign',
+  },
+  {
+    args: {spends, transaction, annex: '50zz', vin: 0},
+    description: 'An annex is expected to be a hex string',
+    error: 'ExpectedAnnexHexStringToCalculateV1HashToSign',
+  },
+  {
+    args: {transaction, spends: withFirst({script: '51', tokens: -1}), vin: 0},
+    description: 'Spends are expected to have non negative tokens',
+    error: 'ExpectedSpendTokensNumbersToCalculateV1HashToSign',
+  },
+  {
+    args: {
+      transaction,
+      spends: withFirst({script: '51', tokens: 2 ** 60}),
+      vin: 0,
+    },
+    description: 'Spends are expected to have precise tokens numbers',
+    error: 'ExpectedSpendTokensNumbersToCalculateV1HashToSign',
+  },
+  {
+    args: {transaction, spends: spends.slice(1), vin: 0},
+    description: 'A spend is expected for every transaction input',
+    error: 'ExpectedSpendForEachInputToCalculateV1HashToSign',
+  },
+  {
+    args: {spends, transaction, vin: 9},
+    description: 'The input index is expected to be a transaction input',
+    error: 'ExpectedInputAtIndexToCalculateV1HashToSign',
+  },
+  {
+    args: {spends, transaction, sighash: 129, vin: -1},
+    description: 'The input index is expected to not be negative',
+    error: 'ExpectedInputAtIndexToCalculateV1HashToSign',
+  },
+  {
+    args: {transaction, spends: sparseSpends, vin: 0},
+    description: 'A spend is expected for every input',
+    error: 'ExpectedSpendScriptHexStringsToCalculateV1HashToSign',
+  },
+  {
+    args: {transaction, sighash: 129, spends: sparseSpends, vin: 1},
+    description: 'A spend is expected for every input when anyone pays',
+    error: 'ExpectedSpendScriptHexStringsToCalculateV1HashToSign',
+  },
+  {
+    args: {transaction, spends: oversizedSpends, vin: 0},
+    description: 'Oversized spends are rejected without walking them',
+    error: 'ExpectedSpendForEachInputToCalculateV1HashToSign',
   },
 ];
 

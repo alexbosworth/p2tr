@@ -2,8 +2,13 @@ const branchHash = require('./branch_hash');
 const leafHash = require('./leaf_hash');
 
 const {isArray} = Array;
+const levelDepth = 1;
+const maxDepth = 128;
+const pairLength = 2;
+const rootDepth = 0;
+const singleLength = 1;
 
-/** Hash a tree of scripts
+/** Derive a tree of hashes for a tree of scripts
 
   {
     branches: [{
@@ -18,32 +23,57 @@ const {isArray} = Array;
   @returns
   {
     hash: <Hash of Tree Hex Encoded String>
+    [left]: <Left Branch Tree Object>
+    [right]: <Right Branch Tree Object>
   }
 */
 module.exports = ({branches}) => {
-  const [leftBranch, rightBranch, extraBranch] = branches;
-
-  // Tree levels are pairs, deeper trees are given as nested branches
-  if (!!extraBranch) {
-    throw new Error('ExpectedMaximumOfTwoBranchesToDeriveScriptTree');
+  if (!isArray(branches)) {
+    throw new Error('ExpectedArrayOfBranchesToDeriveScriptTree');
   }
 
-  // Exit early and recurse down when looking for a script to hash
-  if (!rightBranch && isArray(leftBranch)) {
-    return module.exports({branches: leftBranch});
-  }
+  const treeOf = (branch, depth) => {
+    const unwrapped = new Set();
+    let node = branch;
 
-  // Exit early when arrived at a single child
-  if (!rightBranch) {
-    return {hash: leafHash(leftBranch).hash};
-  }
+    // Arrays with a single element are equivalent to the element itself
+    while (isArray(node) && node.length === singleLength) {
+      // An array that contains itself never unwraps to a script
+      if (unwrapped.has(node)) {
+        throw new Error('ExpectedAcyclicBranchesToDeriveScriptTree');
+      }
 
-  const [left, right] = branches.map(branch => {
-    return module.exports({branches: [branch]});
-  });
+      unwrapped.add(node);
 
-  // Join the left and right together into a branch
-  const {hash} = branchHash({hashes: [left, right].map(n => n.hash)});
+      [node] = node;
+    }
 
-  return {hash, left, right};
+    // Control blocks cannot prove scripts deeper than the maximum depth
+    if (depth > maxDepth) {
+      throw new Error('ExpectedTreeDepthWithinLimitToDeriveScriptTree');
+    }
+
+    // Exit early when arrived at a single child
+    if (!isArray(node)) {
+      return {hash: leafHash(node).hash};
+    }
+
+    if (!node.length) {
+      throw new Error('ExpectedBranchesInTreeLevelToDeriveScriptTree');
+    }
+
+    // Tree levels are pairs, deeper trees are given as nested branches
+    if (node.length > pairLength) {
+      throw new Error('ExpectedMaximumOfTwoBranchesToDeriveScriptTree');
+    }
+
+    const [left, right] = node.map(n => treeOf(n, depth + levelDepth));
+
+    // Join the left and right together into a branch
+    const {hash} = branchHash({hashes: [left, right].map(n => n.hash)});
+
+    return {hash, left, right};
+  };
+
+  return treeOf(branches, rootDepth);
 };

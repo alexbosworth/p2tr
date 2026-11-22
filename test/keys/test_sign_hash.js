@@ -1,9 +1,16 @@
-const {deepEqual} = require('node:assert').strict;
+const {equal} = require('node:assert').strict;
 const test = require('node:test');
+const {throws} = require('node:assert').strict;
+
+const {verifySchnorr} = require('tiny-secp256k1');
 
 const {signHash} = require('./../../');
+const {v1OutputScript} = require('./../../');
 
-// Signatures from the BIP 341 wallet test vectors key path spending data
+const hexAsBuffer = hex => Buffer.from(hex, 'hex');
+const outputKey = script => script.slice('5120'.length);
+
+// Keys and hashes from the BIP 341 wallet test vectors key path spending data
 const tests = [
   {
     args: {
@@ -12,9 +19,6 @@ const tests = [
       sign_hash: '2514a6272f85cfa0f45eb907fcb0d121b808ed37c6ea160a5a9046ed5526d555',
     },
     description: 'Sign hash with no script tree hash',
-    expected: {
-      signature: 'ed7c1647cb97379e76892be0cacff57ec4a7102aa24296ca39af7541246d8ff14d38958d4cc1e2e478e4d4a764bbfd835b16d4e314b72937b29833060b87276c',
-    },
   },
   {
     args: {
@@ -24,9 +28,6 @@ const tests = [
       sign_hash: '325a644af47e8a5a2591cda0ab0723978537318f10e6a63d4eed783b96a71a4d',
     },
     description: 'Sign hash with a leaf hash',
-    expected: {
-      signature: '052aedffc554b41f52b521071793a6b88d6dbca9dba94cf34c83696de0c1ec35ca9c5ed4ab28059bd606a4f3a657eec0bb96661d42921b5f50a95ad33675b54f',
-    },
   },
   {
     args: {
@@ -36,9 +37,6 @@ const tests = [
       sign_hash: 'bf013ea93474aa67815b1b6cc441d23b64fa310911d991e713cd34c7f5d46669',
     },
     description: 'Sign hash with a high public key',
-    expected: {
-      signature: 'ff45f742a876139946a149ab4d9185574b98dc919d2eb6754f8abaa59d18b025637a3aa043b91817739554f4ed2026cf8022dbd83e351ce1fabc272841d2510a',
-    },
   },
   {
     args: {
@@ -48,9 +46,6 @@ const tests = [
       sign_hash: '4f900a0bae3f1446fd48490c2958b5a023228f01661cda3496a11da502a7f7ef',
     },
     description: 'Sign hash with a tree hash',
-    expected: {
-      signature: 'b4010dd48a617db09926f729e79c33ae0b4e94b79f04a1ae93ede6315eb3669de185a17d2b0ac9ee09fd4c64b678a0b61a0a86fa888a273c8511be83bfd6810f',
-    },
   },
   {
     args: {
@@ -60,9 +55,6 @@ const tests = [
       sign_hash: '15f25c298eb5cdc7eb1d638dd2d45c97c4c59dcaec6679cfc16ad84f30876b85',
     },
     description: 'Sign hash with a high key and a tree hash',
-    expected: {
-      signature: 'a3785919a2ce3c4ce26f298c3d51619bc474ae24014bcdd31328cd8cfbab2eff3395fa0a16fe5f486d12f22a9cedded5ae74feb4bbe5351346508c5405bcfee0',
-    },
   },
   {
     args: {
@@ -72,9 +64,6 @@ const tests = [
       sign_hash: 'cd292de50313804dabe4685e83f923d2969577191a3e1d2882220dca88cbeb10',
     },
     description: 'Sign hash for none and anyone can pay',
-    expected: {
-      signature: 'ea0c6ba90763c2d3a296ad82ba45881abb4f426b3f87af162dd24d5109edc1cdd11915095ba47c3a9963dc1e6c432939872bc49212fe34c632cd3ab9fed429c4',
-    },
   },
   {
     args: {
@@ -84,17 +73,85 @@ const tests = [
       sign_hash: 'cccb739eca6c13a8a89e6e5cd317ffe55669bbda23f2fd37b0f18755e008edd2',
     },
     description: 'Sign hash with a high key for all and anyone can pay',
-    expected: {
-      signature: 'bbc9584a11074e83bc8c6759ec55401f0ae7b03ef290c3139814f545b58a9f8127258000874f44bc46db7646322107d4d86aec8e73b8719a61fff761d75b5dd9',
+  },
+  {
+    args: {
+      private_key: '6b973d88838f27366ed61c9ad6367663045cb456e28335c109e30717ae0c6baa',
+      public_key: 'd6889cb081036e0faefa3a35157ad71086b123b2b144b649798b494c300a961d',
+      sign_hash: '2514a6272f85cfa0f45eb907fcb0d121b808ed37c6ea160a5a9046ed5526d555',
     },
+    description: 'Sign hash with an x only public key',
+  },
+  {
+    args: {
+      private_key: '6b973d88838f27366ed61c9ad6367663045cb456e28335c109e30717ae0c6b',
+      public_key: '02d6889cb081036e0faefa3a35157ad71086b123b2b144b649798b494c300a961d',
+      sign_hash: '2514a6272f85cfa0f45eb907fcb0d121b808ed37c6ea160a5a9046ed5526d555',
+    },
+    description: 'A private key hex string is expected',
+    error: 'ExpectedPrivateKeyHexStringToSignHash',
+  },
+  {
+    args: {
+      private_key: '0000000000000000000000000000000000000000000000000000000000000000',
+      public_key: '02d6889cb081036e0faefa3a35157ad71086b123b2b144b649798b494c300a961d',
+      sign_hash: '2514a6272f85cfa0f45eb907fcb0d121b808ed37c6ea160a5a9046ed5526d555',
+    },
+    description: 'A valid private key is expected',
+    error: 'ExpectedValidPrivateKeyToSignHash',
+  },
+  {
+    args: {
+      private_key: '6b973d88838f27366ed61c9ad6367663045cb456e28335c109e30717ae0c6baa',
+      public_key: '02d6889cb081036e0faefa3a35157ad71086b123b2b144b649798b494c300a961d',
+      sign_hash: '2514a6272f85cfa0f45eb907fcb0d121b808ed37c6ea160a5a9046ed5526d5',
+    },
+    description: 'A hash to sign hex string is expected',
+    error: 'ExpectedHashToSignHexStringToSignHash',
+  },
+  {
+    args: {
+      private_key: '6b973d88838f27366ed61c9ad6367663045cb456e28335c109e30717ae0c6baa',
+      public_key: '03d6889cb081036e0faefa3a35157ad71086b123b2b144b649798b494c300a961d',
+      sign_hash: '2514a6272f85cfa0f45eb907fcb0d121b808ed37c6ea160a5a9046ed5526d555',
+    },
+    description: 'The public key parity is expected to match the private key',
+    error: 'ExpectedPublicKeyForPrivateKeyToSignHash',
+  },
+  {
+    args: {
+      private_key: '6b973d88838f27366ed61c9ad6367663045cb456e28335c109e30717ae0c6baa',
+      public_key: '02187791b6f712a8ea41c8ecdd0ee77fab3e85263b37e1ec18a3651926b3a6cf27',
+      sign_hash: '2514a6272f85cfa0f45eb907fcb0d121b808ed37c6ea160a5a9046ed5526d555',
+    },
+    description: 'The public key is expected to match the private key',
+    error: 'ExpectedPublicKeyForPrivateKeyToSignHash',
   },
 ];
 
-tests.forEach(({args, description, error, expected}) => {
+tests.forEach(({args, description, error}) => {
   return test(description, (t, end) => {
-    const res = signHash(args);
+    if (!!error) {
+      throws(() => signHash(args), new Error(error), 'Got expected err');
 
-    deepEqual(res, expected, 'Got expected result');
+      return end();
+    }
+
+    const {script} = v1OutputScript({
+      hash: args.hash,
+      internal_key: args.public_key,
+    });
+
+    const {signature} = signHash(args);
+
+    // Signatures use fresh randomness so they are verified and not compared
+    const isValid = verifySchnorr(
+      hexAsBuffer(args.sign_hash),
+      hexAsBuffer(outputKey(script)),
+      hexAsBuffer(signature)
+    );
+
+    equal(isValid, true, 'Got a valid signature for the output key');
 
     return end();
   });

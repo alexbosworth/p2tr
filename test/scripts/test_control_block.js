@@ -4,6 +4,19 @@ const {throws} = require('node:assert').strict;
 
 const {controlBlock} = require('./../../');
 
+// Nest a script below a number of tree levels
+const nested = depth => [...Array(depth)].reduce(branch => {
+  return [branch, {script: '52'}];
+},
+{script: '51'});
+
+// Single element arrays that contain themselves
+const selfCycle = [];
+const pairCycle = [[]];
+
+selfCycle.push(selfCycle);
+pairCycle[0].push(pairCycle);
+
 const tests = [
   {
     args: {
@@ -153,6 +166,122 @@ const tests = [
     },
     description: 'A maximum of two branches are expected in a tree level',
     error: 'ExpectedMaximumOfTwoBranchesToDeriveScriptTree',
+  },
+  {
+    args: {
+      external_key: '02712447206d7a5238acc7ff53fbe94a3b64539ad291c7cdbc490b7577e4b17df5',
+      internal_key: '02ee4fe085983462a184015d1f782d6a5f8b9c2b60130aff050ce221ecf3786592',
+      leaf_script: '51',
+      script_branches: [{script: '51'}, {script: '52'}],
+    },
+    description: 'Derive control block with a compressed internal key',
+    expected: {
+      block: 'c0ee4fe085983462a184015d1f782d6a5f8b9c2b60130aff050ce221ecf3786592c276fef1386890619b80e10a4a328572d97493add269df1a15a7f89f8ae8ec09',
+    },
+  },
+  {
+    args: {
+      external_key: '712447206d7a5238acc7ff53fbe94a3b64539ad291c7cdbc490b7577e4b17df5',
+      leaf_script: '51',
+      script_branches: [{script: '51'}, {script: '52'}],
+    },
+    description: 'An external key with a parity byte is expected',
+    error: 'ExpectedCompressedExternalKeyToAssembleControlBlock',
+  },
+  {
+    args: {
+      leaf_script: '51',
+      script_branches: [{script: '51'}, {script: '52'}],
+    },
+    description: 'An external key is expected',
+    error: 'ExpectedCompressedExternalKeyToAssembleControlBlock',
+  },
+  {
+    args: {
+      external_key: '02712447206d7a5238acc7ff53fbe94a3b64539ad291c7cdbc490b7577e4b17df5',
+      internal_key: '4fe085983462a184015d1f782d6a5f8b9c2b60130aff050ce221ecf3786592',
+      leaf_script: '51',
+      script_branches: [{script: '51'}, {script: '52'}],
+    },
+    description: 'An internal public key hex string is expected',
+    error: 'ExpectedInternalKeyHexStringToAssembleControlBlock',
+  },
+  {
+    args: {
+      external_key: '02712447206d7a5238acc7ff53fbe94a3b64539ad291c7cdbc490b7577e4b17df5',
+      leaf_script: '53',
+      script_branches: [{script: '51'}, {script: '52'}],
+    },
+    description: 'The leaf script is expected to be in the script branches',
+    error: 'ExpectedLeafScriptInBranchesToAssembleControlBlock',
+  },
+  {
+    args: {
+      external_key: '02712447206d7a5238acc7ff53fbe94a3b64539ad291c7cdbc490b7577e4b17df5',
+      leaf_version: 193,
+      leaf_script: '51',
+      script_branches: [{script: '51'}, {script: '52'}],
+    },
+    description: 'An even leaf version is expected',
+    error: 'ExpectedEvenLeafVersionNumberToCalculateLeafHash',
+  },
+  {
+    args: {
+      external_key: '02712447206d7a5238acc7ff53fbe94a3b64539ad291c7cdbc490b7577e4b17df5',
+      leaf_script: '51',
+      script_branches: {script: '51'},
+    },
+    description: 'Script branches are expected to be an array',
+    error: 'ExpectedArrayOfBranchesToDeriveScriptTree',
+  },
+  {
+    args: {
+      external_key: '02712447206d7a5238acc7ff53fbe94a3b64539ad291c7cdbc490b7577e4b17df5',
+      leaf_script: '51',
+      script_branches: [{script: '51'}, []],
+    },
+    description: 'Tree levels are expected to have script branches',
+    error: 'ExpectedBranchesInTreeLevelToDeriveScriptTree',
+  },
+  {
+    args: {
+      external_key: '02712447206d7a5238acc7ff53fbe94a3b64539ad291c7cdbc490b7577e4b17df5',
+      leaf_script: '51',
+      script_branches: nested(129),
+    },
+    description: 'Script branches cannot be deeper than the maximum depth',
+    error: 'ExpectedTreeDepthWithinLimitToDeriveScriptTree',
+  },
+  {
+    args: {
+      external_key: '02712447206d7a5238acc7ff53fbe94a3b64539ad291c7cdbc490b7577e4b17df5',
+      leaf_script: '51',
+      script_branches: [selfCycle, {script: '51'}],
+    },
+    description: 'Script branches are expected to be acyclic',
+    error: 'ExpectedAcyclicBranchesToDeriveScriptTree',
+  },
+  {
+    args: {
+      external_key: '02712447206d7a5238acc7ff53fbe94a3b64539ad291c7cdbc490b7577e4b17df5',
+      leaf_script: '51',
+      leaf_version: 0,
+      script_branches: [{script: '51', version: 0}, {script: '52'}],
+    },
+    description: 'Derive control block for an explicit leaf version zero',
+    expected: {
+      block: '0050929b74c1a04954b78b4b6035e97a5e078a5a0f28ec96d547bfee9ace803ac0c276fef1386890619b80e10a4a328572d97493add269df1a15a7f89f8ae8ec09',
+    },
+  },
+  {
+    args: {
+      external_key: '02712447206d7a5238acc7ff53fbe94a3b64539ad291c7cdbc490b7577e4b17df5',
+      leaf_script: '51',
+      leaf_version: 80,
+      script_branches: [{script: '51', version: 80}, {script: '52'}],
+    },
+    description: 'A leaf version equal to the annex tag is not expected',
+    error: 'ExpectedNonAnnexLeafVersionToCalculateLeafHash',
   },
 ];
 

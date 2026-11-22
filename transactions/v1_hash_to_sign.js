@@ -20,7 +20,9 @@ const indexLength = 4;
 const {isArray} = Array;
 const isHex = n => !!n && !(n.length % 2) && /^[0-9A-F]*$/i.test(n);
 const isString = n => typeof n === 'string';
+const isTokens = n => isSafeInteger(n) && n >= 0;
 const {isInteger} = Number;
+const {isSafeInteger} = Number;
 const keyVersionByte = Buffer.from([0]);
 const keySpendType = 0;
 const noAnnex = 0;
@@ -36,6 +38,8 @@ const valueLength = 8;
 /** Calculate the v1 transaction hash to sign
 
   Spends are the previous outputs being spent, in transaction input order
+
+  A spend is expected for every input, including with SIGHASH_ANYONECANPAY
 
   A leaf is only expected when signing for a script path spend
 
@@ -63,6 +67,10 @@ const valueLength = 8;
   }
 */
 module.exports = ({annex, leaf, sighash, spends, transaction, vin}) => {
+  if (!!annex && (!isString(annex) || !isHex(annex))) {
+    throw new Error('ExpectedAnnexHexStringToCalculateV1HashToSign');
+  }
+
   const annexData = hexAsBuffer(annex || String());
 
   // An annex is identified in the witness stack by its leading annex byte
@@ -82,14 +90,6 @@ module.exports = ({annex, leaf, sighash, spends, transaction, vin}) => {
     throw new Error('ExpectedArrayOfSpendsToCalculateV1HashToSign');
   }
 
-  if (!spends.every(n => !!n && isString(n.script) && isHex(n.script))) {
-    throw new Error('ExpectedSpendScriptHexStringsToCalculateV1HashToSign');
-  }
-
-  if (!spends.every(n => !!n && isInteger(n.tokens))) {
-    throw new Error('ExpectedSpendTokensNumbersToCalculateV1HashToSign');
-  }
-
   if (!isString(transaction) || !isHex(transaction)) {
     throw new Error('ExpectedTransactionHexStringToCalculateV1HashToSign');
   }
@@ -99,6 +99,27 @@ module.exports = ({annex, leaf, sighash, spends, transaction, vin}) => {
   }
 
   const decoded = decodeTransaction({transaction});
+
+  // Check the count first so an oversized spends array is never walked
+  if (spends.length !== decoded.inputs.length) {
+    throw new Error('ExpectedSpendForEachInputToCalculateV1HashToSign');
+  }
+
+  // Reading by input index sees missing sparse array entries as undefined
+  const entries = decoded.inputs.map((input, i) => spends[i]);
+
+  if (!entries.every(n => !!n && isString(n.script) && isHex(n.script))) {
+    throw new Error('ExpectedSpendScriptHexStringsToCalculateV1HashToSign');
+  }
+
+  if (!entries.every(n => !!n && isTokens(n.tokens))) {
+    throw new Error('ExpectedSpendTokensNumbersToCalculateV1HashToSign');
+  }
+
+  if (!decoded.inputs[vin]) {
+    throw new Error('ExpectedInputAtIndexToCalculateV1HashToSign');
+  }
+
   const hashType = sighash || defaultHashType;
   const index = alloc(indexLength);
 
@@ -115,7 +136,7 @@ module.exports = ({annex, leaf, sighash, spends, transaction, vin}) => {
   const isAnyOnePays = !!(hashType & anyOnePaysFlag);
 
   // The hash commits to the spent outputs as scripts and little endian values
-  const spending = spends.map(output => {
+  const spending = entries.map(output => {
     const value = alloc(valueLength);
 
     value.writeBigUInt64LE(BigInt(output.tokens));

@@ -1,5 +1,6 @@
 const {deepEqual} = require('node:assert').strict;
 const test = require('node:test');
+const {throws} = require('node:assert').strict;
 
 const decodeTransaction = require('./../../transactions/decode_transaction');
 
@@ -18,6 +19,7 @@ const foundationTx = {
   version: '01000000',
 };
 
+const input = '11'.repeat(32) + '0000000000ffffffff';
 const largeScript = 'ab'.repeat(300);
 const veryLargeScript = '00'.repeat(70000);
 
@@ -72,10 +74,79 @@ const tests = [
       version: '01000000',
     },
   },
+  {
+    args: {
+      transaction: '01000000' + '01' + input + '01' + '0100000000000000' + '0151',
+    },
+    description: 'A transaction is expected to end with a lock time',
+    error: 'ExpectedCompleteTransactionToDecodeTransaction',
+  },
+  {
+    args: {
+      transaction: '01000000' + '01' + input + '01' + '0100000000000000' + '0151' + '00000000' + '00',
+    },
+    description: 'A transaction is expected to have no trailing bytes',
+    error: 'ExpectedNoTrailingBytesToDecodeTransaction',
+  },
+  {
+    args: {
+      transaction: '01000000' + '0002' + '01' + input + '01' + '0100000000000000' + '0151' + '00' + '00000000',
+    },
+    description: 'A witness marker is expected to be followed by the witness flag',
+    error: 'ExpectedWitnessFlagByteToDecodeTransaction',
+  },
+  {
+    args: {
+      transaction: '01000000' + 'feffffffff',
+    },
+    description: 'An input count is expected to fit in the transaction',
+    error: 'ExpectedCompleteTransactionToDecodeTransaction',
+  },
+  {
+    args: {
+      transaction: '01000000' + '01' + input + 'ffffffffffffffffffff',
+    },
+    description: 'An output count is expected to fit in the transaction',
+    error: 'ExpectedCompleteTransactionToDecodeTransaction',
+  },
+  {
+    args: {
+      transaction: '01000000' + '0001' + '01' + input + '01' + '0100000000000000' + '0151' + 'fe00c2eb0b',
+    },
+    description: 'A witness count is expected to fit in the transaction',
+    error: 'ExpectedCompleteTransactionToDecodeTransaction',
+  },
+  {
+    args: {
+      transaction: '01000000' + 'fd0100' + input + '01' + '0100000000000000' + '0151' + '00000000',
+    },
+    description: 'A two byte size is expected to be minimally encoded',
+    error: 'ExpectedMinimallyEncodedSizeToDecodeTransaction',
+  },
+  {
+    args: {
+      transaction: '01000000' + 'fe01000000' + input + '01' + '0100000000000000' + '0151' + '00000000',
+    },
+    description: 'A four byte size is expected to be minimally encoded',
+    error: 'ExpectedMinimallyEncodedSizeToDecodeTransaction',
+  },
+  {
+    args: {
+      transaction: '01000000' + 'ff0100000000000000' + input + '01' + '0100000000000000' + '0151' + '00000000',
+    },
+    description: 'An eight byte size is expected to be minimally encoded',
+    error: 'ExpectedMinimallyEncodedSizeToDecodeTransaction',
+  },
 ];
 
 tests.forEach(({args, description, error, expected}) => {
   return test(description, (t, end) => {
+    if (!!error) {
+      throws(() => decodeTransaction(args), new Error(error), 'Got error');
+
+      return end();
+    }
+
     const res = decodeTransaction(args);
 
     const decoded = {

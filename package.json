@@ -7,7 +7,7 @@
     "url": "https://github.com/alexbosworth/p2tr/issues"
   },
   "dependencies": {
-    "tiny-secp256k1": "2.2.4"
+    "tiny-secp256k1": "2.2.5"
   },
   "description": "Utilities for working with P2TR outputs",
   "engines": {
@@ -27,5 +27,5 @@
   "scripts": {
     "test": "node --experimental-test-coverage --test"
   },
-  "version": "3.0.0"
+  "version": "4.0.0"
 }

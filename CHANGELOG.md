@@ -1,5 +1,12 @@
 # Versions
 
+## 5.0.0
+
+### Breaking Changes
+
+- `controlBlock`: `external_key` must be the output key for the internal key
+    and script branches, a key that does not match is no longer accepted
+
 ## 4.0.0
 
 ### Breaking Changes

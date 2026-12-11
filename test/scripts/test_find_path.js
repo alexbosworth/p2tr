@@ -1,4 +1,5 @@
 const {deepEqual} = require('node:assert').strict;
+const {equal} = require('node:assert').strict;
 const test = require('node:test');
 
 const findPath = require('./../../scripts/find_path');
@@ -66,4 +67,35 @@ tests.forEach(({args, description, error, expected}) => {
 
     return end();
   });
+});
+
+test('Shared branches are only searched a single time', (t, end) => {
+  // Count the hash reads of a leaf at the bottom of a number of levels
+  const readsFor = depth => {
+    const reads = [];
+
+    const leaf = {
+      get hash() {
+        reads.push(depth);
+
+        return '02';
+      },
+    };
+
+    const pair = {left: leaf, right: {hash: '03'}, hash: '01'};
+
+    const tree = [...Array(depth)].reduce(branch => {
+      return {hash: '01', left: branch, right: branch};
+    },
+    pair);
+
+    deepEqual(findPath({tree, hash: '04'}), [], 'Got no path to the hash');
+
+    return reads.length;
+  };
+
+  // A leaf in shared branches is read as many times as when it is unshared
+  equal(readsFor(16), readsFor(0), 'Got a single search of the leaf');
+
+  return end();
 });

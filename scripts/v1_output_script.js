@@ -1,4 +1,3 @@
-const {isXOnlyPoint} = require('tiny-secp256k1');
 const {xOnlyPointAddTweak} = require('tiny-secp256k1');
 
 const {tweakHash} = require('./../keys');
@@ -31,14 +30,10 @@ const tweakKey = (key, hash) => xOnlyPointAddTweak(key, hash);
     script: <Output Script Hex String>
   }
 */
-module.exports = args => {
+module.exports = (args = {}) => {
+  // The tweak hash checks that the internal key is a point on the curve
   const {hash} = tweakHash({hash: args.hash, public_key: args.internal_key});
   const publicKey = shortKey(hexAsBuffer(args.internal_key));
-
-  // Funds sent to a key that is not a point on the curve are not spendable
-  if (!isXOnlyPoint(publicKey)) {
-    throw new Error('ExpectedValidInternalPublicKeyToDeriveV1OutputScript');
-  }
 
   const outputKey = tweakKey(publicKey, hexAsBuffer(hash));
 

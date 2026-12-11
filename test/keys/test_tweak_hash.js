@@ -63,6 +63,17 @@ const tests = [
     description: 'A compressed or x only public key is expected',
     error: 'ExpectedPublicKeyHexStringToCalculateTweakHash',
   },
+  {
+    args: {
+      public_key: '0000000000000000000000000000000000000000000000000000000000000005',
+    },
+    description: 'A public key that is a point on the curve is expected',
+    error: 'ExpectedValidPublicKeyToCalculateTweakHash',
+  },
+  {
+    description: 'Arguments are expected',
+    error: 'ExpectedPublicKeyHexStringToCalculateTweakHash',
+  },
 ];
 
 tests.forEach(({args, description, error, expected}) => {

@@ -283,6 +283,10 @@ const tests = [
     description: 'Oversized spends are rejected without walking them',
     error: 'ExpectedSpendForEachInputToCalculateV1HashToSign',
   },
+  {
+    description: 'Arguments are expected',
+    error: 'ExpectedArrayOfSpendsToCalculateV1HashToSign',
+  },
 ];
 
 tests.forEach(({args, description, error, expected}) => {

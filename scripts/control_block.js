@@ -1,6 +1,7 @@
 const findPath = require('./find_path');
 const leafHash = require('./leaf_hash');
 const scriptTree = require('./script_tree');
+const v1OutputScript = require('./v1_output_script');
 
 const bufferAsHex = buffer => buffer.toString('hex');
 const {concat} = Buffer;
@@ -16,7 +17,7 @@ const shortKey = key => key.length === 32 ? key : key.subarray(1);
 
 /** Assemble a control block for a leaf script spend
 
-  The external key is expected to be a compressed key to indicate its parity
+  External key is expected to be the output key of the internal key and tree
 
   Script branches are expected to be scripts or arrays of one or two branches
 
@@ -36,7 +37,7 @@ const shortKey = key => key.length === 32 ? key : key.subarray(1);
     block: <Control Block Hex String>
   }
 */
-module.exports = args => {
+module.exports = (args = {}) => {
   // The parity of the output key cannot be determined from an x-only key
   if (!isExternal(args.external_key)) {
     throw new Error('ExpectedCompressedExternalKeyToAssembleControlBlock');
@@ -60,10 +61,19 @@ module.exports = args => {
     throw new Error('ExpectedLeafScriptInBranchesToAssembleControlBlock');
   }
 
+  const internalKey = args.internal_key || defaultInternalKey;
+
+  const output = v1OutputScript({hash: tree.hash, internal_key: internalKey});
+
+  // A block for a different output key would fail to validate on spending
+  if (output.external_key !== args.external_key.toLowerCase()) {
+    throw new Error('ExpectedExternalKeyForTreeToAssembleControlBlock');
+  }
+
   // Control blocks reference the internal key as an x-only public key
   const elements = concat([
     from([(args.leaf_version ?? defaultVersion) | parity(args.external_key)]),
-    shortKey(hexAsBuffer(args.internal_key || defaultInternalKey)),
+    shortKey(hexAsBuffer(internalKey)),
   ]);
 
   const hashes = concat(path.map(hexAsBuffer).reverse());

@@ -19,21 +19,36 @@
   }
 */
 module.exports = ({hash, tree}) => {
-  const {left, right} = tree;
+  const searched = new Set();
 
-  const findPath = (a, b) => {
-    if (!a) {
-      return;
-    }
+  const pathIn = ({left, right}) => {
+    const findPath = (a, b) => {
+      if (!a) {
+        return;
+      }
 
-    if (a.hash === hash) {
-      return !!b ? [b.hash] : [];
-    }
+      if (a.hash === hash) {
+        return !!b ? [b.hash] : [];
+      }
 
-    const aPath = module.exports({tree: a, hash});
+      // A branch shared in the tree that lacks the hash is searched once
+      if (searched.has(a)) {
+        return null;
+      }
 
-    return !aPath.length ? null : !!b ? [b.hash].concat(aPath) : aPath;
-  }
+      const aPath = pathIn(a);
 
-  return findPath(left, right) || findPath(right, left) || [];
+      if (!aPath.length) {
+        searched.add(a);
+
+        return null;
+      }
+
+      return !!b ? [b.hash].concat(aPath) : aPath;
+    };
+
+    return findPath(left, right) || findPath(right, left) || [];
+  };
+
+  return pathIn(tree);
 };

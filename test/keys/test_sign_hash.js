@@ -127,6 +127,10 @@ const tests = [
     description: 'The public key is expected to match the private key',
     error: 'ExpectedPublicKeyForPrivateKeyToSignHash',
   },
+  {
+    description: 'Arguments are expected',
+    error: 'ExpectedPrivateKeyHexStringToSignHash',
+  },
 ];
 
 tests.forEach(({args, description, error}) => {

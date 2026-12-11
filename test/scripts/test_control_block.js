@@ -17,6 +17,12 @@ const pairCycle = [[]];
 selfCycle.push(selfCycle);
 pairCycle[0].push(pairCycle);
 
+// Reference the same branch on both sides of a number of tree levels
+const shared = depth => [...Array(depth)].reduce(branch => {
+  return [branch, branch];
+},
+[{script: '51'}, {script: '52'}]);
+
 const tests = [
   {
     args: {
@@ -149,13 +155,13 @@ const tests = [
   },
   {
     args: {
-      external_key: '02712447206d7a5238acc7ff53fbe94a3b64539ad291c7cdbc490b7577e4b17df5',
+      external_key: '03c820dc57ee8b85eb7399347e1d834f42147b6edbb1e27ff50688df38f2dd9e83',
       leaf_script: '51',
       script_branches: [{script: '51'}, {script: '52'}],
     },
     description: 'Derive control block with the default internal key',
     expected: {
-      block: 'c050929b74c1a04954b78b4b6035e97a5e078a5a0f28ec96d547bfee9ace803ac0c276fef1386890619b80e10a4a328572d97493add269df1a15a7f89f8ae8ec09',
+      block: 'c150929b74c1a04954b78b4b6035e97a5e078a5a0f28ec96d547bfee9ace803ac0c276fef1386890619b80e10a4a328572d97493add269df1a15a7f89f8ae8ec09',
     },
   },
   {
@@ -169,7 +175,7 @@ const tests = [
   },
   {
     args: {
-      external_key: '02712447206d7a5238acc7ff53fbe94a3b64539ad291c7cdbc490b7577e4b17df5',
+      external_key: '02710b7853ae59308cb2079b8c3ab162cf975afcc0a3b1c9e89b6238ec15d7d1af',
       internal_key: '02ee4fe085983462a184015d1f782d6a5f8b9c2b60130aff050ce221ecf3786592',
       leaf_script: '51',
       script_branches: [{script: '51'}, {script: '52'}],
@@ -263,7 +269,7 @@ const tests = [
   },
   {
     args: {
-      external_key: '02712447206d7a5238acc7ff53fbe94a3b64539ad291c7cdbc490b7577e4b17df5',
+      external_key: '0206dfe82dcc1695accba94516f017f03147b0411b0bfd351976317aee8ada46de',
       leaf_script: '51',
       leaf_version: 0,
       script_branches: [{script: '51', version: 0}, {script: '52'}],
@@ -282,6 +288,58 @@ const tests = [
     },
     description: 'A leaf version equal to the annex tag is not expected',
     error: 'ExpectedNonAnnexLeafVersionToCalculateLeafHash',
+  },
+  {
+    args: {
+      external_key: '02c820dc57ee8b85eb7399347e1d834f42147b6edbb1e27ff50688df38f2dd9e83',
+      leaf_script: '51',
+      script_branches: [{script: '51'}, {script: '52'}],
+    },
+    description: 'The external key parity is expected to match the tree',
+    error: 'ExpectedExternalKeyForTreeToAssembleControlBlock',
+  },
+  {
+    args: {
+      external_key: '02712447206d7a5238acc7ff53fbe94a3b64539ad291c7cdbc490b7577e4b17df5',
+      leaf_script: '51',
+      script_branches: [{script: '51'}, {script: '52'}],
+    },
+    description: 'The external key is expected to be the tree output key',
+    error: 'ExpectedExternalKeyForTreeToAssembleControlBlock',
+  },
+  {
+    args: {
+      external_key: '03c820dc57ee8b85eb7399347e1d834f42147b6edbb1e27ff50688df38f2dd9e83',
+      internal_key: '0000000000000000000000000000000000000000000000000000000000000005',
+      leaf_script: '51',
+      script_branches: [{script: '51'}, {script: '52'}],
+    },
+    description: 'An internal key that is a point on the curve is expected',
+    error: 'ExpectedValidPublicKeyToCalculateTweakHash',
+  },
+  {
+    args: {
+      external_key: '02086c8afdca5625d9f1eb7b454ed07572b29242c0ccb3d64419e0a21fc4f33ea3',
+      leaf_script: '52',
+      script_branches: shared(2),
+    },
+    description: 'Derive control block for a script in shared branches',
+    expected: {
+      block: 'c050929b74c1a04954b78b4b6035e97a5e078a5a0f28ec96d547bfee9ace803ac0a85b2107f791b26a84e7586c28cec7cb61202ed3d01944d832500f363782d6756496f0779f38b871013be71ee7dcce8fcdcc02afc4c688acb159fc5de2fba55e8c7d9401759801962c521d46eaabb33e4b69f3af9a21bd185983d3046bd76eb4',
+    },
+  },
+  {
+    args: {
+      external_key: '03f52e2708838bc5a14692f214b3641e2bd6c2b649cbf7ee211620bee60528e85d',
+      leaf_script: '53',
+      script_branches: shared(16),
+    },
+    description: 'The leaf script is expected to be in shared branches',
+    error: 'ExpectedLeafScriptInBranchesToAssembleControlBlock',
+  },
+  {
+    description: 'Arguments are expected',
+    error: 'ExpectedCompressedExternalKeyToAssembleControlBlock',
   },
 ];
 

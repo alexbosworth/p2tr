@@ -8,7 +8,7 @@ Utility methods for working with Pay to Taproot outputs
 
 Assemble a control block for a leaf script spend
 
-The external key is expected to be a compressed key to indicate its parity
+External key is expected to be the output key of the internal key and tree
 
 Script branches are expected to be scripts or arrays of one or two branches
 
@@ -74,6 +74,8 @@ Sign with a tweaked private key
 
 Public keys are expected to match the private key, compressed or x-only
 
+Signatures exclude the sighash byte, append it for non-default sighashes
+
     {
       [hash]: <Tweak Hash Hex String>
       private_key: <Internal Private Key Hex String>
@@ -117,6 +119,8 @@ Spends are the previous outputs being spent, in transaction input order
 A spend is expected for every input, including with SIGHASH_ANYONECANPAY
 
 A leaf is only expected when signing for a script path spend
+
+Leaf scripts that use OP_CODESEPARATOR are not supported
 
     {
       [annex]: <Annex With Leading Annex Byte Hex String>

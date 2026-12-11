@@ -5,6 +5,8 @@ const {pointFromScalar} = require('tiny-secp256k1');
 const {privateAdd} = require('tiny-secp256k1');
 const {privateNegate} = require('tiny-secp256k1');
 const {signSchnorr} = require('tiny-secp256k1');
+const {verifySchnorr} = require('tiny-secp256k1');
+const {xOnlyPointAddTweak} = require('tiny-secp256k1');
 
 const tweakHash = require('./tweak_hash');
 
@@ -21,6 +23,8 @@ const xOnly = key => key.slice(lowSign.length);
 
   Public keys are expected to match the private key, compressed or x-only
 
+  Signatures exclude the sighash byte, append it for non-default sighashes
+
   {
     [hash]: <Tweak Hash Hex String>
     private_key: <Internal Private Key Hex String>
@@ -36,7 +40,7 @@ const xOnly = key => key.slice(lowSign.length);
     signature: <Signature Hex String>
   }
 */
-module.exports = args => {
+module.exports = (args = {}) => {
   if (!isHash(args.private_key)) {
     throw new Error('ExpectedPrivateKeyHexStringToSignHash');
   }
@@ -49,31 +53,62 @@ module.exports = args => {
   const hashToSign = hexAsBuffer(args.sign_hash);
   const privateKey = hexAsBuffer(args.private_key);
 
-  if (!isPrivate(privateKey)) {
-    throw new Error('ExpectedValidPrivateKeyToSignHash');
+  const secrets = [privateKey];
+
+  try {
+    if (!isPrivate(privateKey)) {
+      throw new Error('ExpectedValidPrivateKeyToSignHash');
+    }
+
+    // Derive the public key so that parity does not rely on the passed key
+    const point = pointFromScalar(privateKey, compressed);
+
+    const publicKey = bufferAsHex(from(point));
+
+    const keys = [publicKey, xOnly(publicKey)];
+
+    // Signing for a different key would result in an invalid signature
+    if (!keys.includes(args.public_key.toLowerCase())) {
+      throw new Error('ExpectedPublicKeyForPrivateKeyToSignHash');
+    }
+
+    const isLow = publicKey.startsWith(lowSign);
+
+    // Keys with odd public keys are negated before tweaking
+    const keyToTweak = isLow ? privateKey : privateNegate(privateKey);
+
+    secrets.push(keyToTweak);
+
+    const signingKey = privateAdd(keyToTweak, hexAsBuffer(hash));
+
+    // A tweak that negates the key leaves no private key to sign with
+    if (!signingKey) {
+      throw new Error('ExpectedValidTweakedPrivateKeyToSignHash');
+    }
+
+    secrets.push(signingKey);
+
+    // Auxiliary randomness hardens the nonce against side channel attacks
+    const entropy = randomBytes(entropyLength);
+
+    secrets.push(entropy);
+
+    const signature = from(signSchnorr(hashToSign, signingKey, entropy));
+
+    // The output key is derived from the public key, not the signing key
+    const output = xOnlyPointAddTweak(
+      hexAsBuffer(xOnly(publicKey)),
+      hexAsBuffer(hash)
+    );
+
+    // A miscomputed signature could reveal the private key
+    if (!output || !verifySchnorr(hashToSign, output.xOnlyPubkey, signature)) {
+      throw new Error('ExpectedValidSignatureForOutputKeyToSignHash');
+    }
+
+    return {signature: bufferAsHex(signature)};
+  } finally {
+    // Key bytes are cleared, although the hex string argument remains
+    secrets.forEach(n => n.fill(0));
   }
-
-  // Derive the public key so that parity does not rely on the passed key
-  const publicKey = bufferAsHex(from(pointFromScalar(privateKey, compressed)));
-
-  const keys = [publicKey, xOnly(publicKey)];
-
-  // Signing for a different key would result in an invalid signature
-  if (!keys.includes(args.public_key.toLowerCase())) {
-    throw new Error('ExpectedPublicKeyForPrivateKeyToSignHash');
-  }
-
-  const isLow = publicKey.startsWith(lowSign);
-
-  // Keys with odd public keys are negated before tweaking
-  const keyToTweak = isLow ? privateKey : from(privateNegate(privateKey));
-
-  const signingKey = privateAdd(keyToTweak, hexAsBuffer(hash));
-
-  // Auxiliary randomness hardens the nonce against side channel attacks
-  const entropy = randomBytes(entropyLength);
-
-  const signature = from(signSchnorr(hashToSign, signingKey, entropy));
-
-  return {signature: bufferAsHex(signature)};
 };

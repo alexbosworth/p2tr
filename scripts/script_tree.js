@@ -2,7 +2,9 @@ const branchHash = require('./branch_hash');
 const leafHash = require('./leaf_hash');
 
 const {isArray} = Array;
+const leafHeight = 0;
 const levelDepth = 1;
+const {max} = Math;
 const maxDepth = 128;
 const pairLength = 2;
 const rootDepth = 0;
@@ -32,6 +34,8 @@ module.exports = ({branches}) => {
     throw new Error('ExpectedArrayOfBranchesToDeriveScriptTree');
   }
 
+  const derived = new Map();
+
   const treeOf = (branch, depth) => {
     const unwrapped = new Set();
     let node = branch;
@@ -55,7 +59,19 @@ module.exports = ({branches}) => {
 
     // Exit early when arrived at a single child
     if (!isArray(node)) {
-      return {hash: leafHash(node).hash};
+      return {height: leafHeight, tree: {hash: leafHash(node).hash}};
+    }
+
+    const known = derived.get(node);
+
+    // A shared branch can be within the depth limit at one level only
+    if (!!known && depth + known.height > maxDepth) {
+      throw new Error('ExpectedTreeDepthWithinLimitToDeriveScriptTree');
+    }
+
+    // Branches that are shared in the tree are only derived a single time
+    if (!!known) {
+      return known;
     }
 
     if (!node.length) {
@@ -70,10 +86,17 @@ module.exports = ({branches}) => {
     const [left, right] = node.map(n => treeOf(n, depth + levelDepth));
 
     // Join the left and right together into a branch
-    const {hash} = branchHash({hashes: [left, right].map(n => n.hash)});
+    const {hash} = branchHash({hashes: [left, right].map(n => n.tree.hash)});
 
-    return {hash, left, right};
+    const subtree = {
+      height: max(left.height, right.height) + levelDepth,
+      tree: {hash, left: left.tree, right: right.tree},
+    };
+
+    derived.set(node, subtree);
+
+    return subtree;
   };
 
-  return treeOf(branches, rootDepth);
+  return treeOf(branches, rootDepth).tree;
 };

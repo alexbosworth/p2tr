@@ -43,6 +43,8 @@ const valueLength = 8;
 
   A leaf is only expected when signing for a script path spend
 
+  Leaf scripts that use OP_CODESEPARATOR are not supported
+
   {
     [annex]: <Annex With Leading Annex Byte Hex String>
     [leaf]: {
@@ -66,7 +68,7 @@ const valueLength = 8;
     hash: <Hash to Sign Hex String>
   }
 */
-module.exports = ({annex, leaf, sighash, spends, transaction, vin}) => {
+module.exports = ({annex, leaf, sighash, spends, transaction, vin} = {}) => {
   if (!!annex && (!isString(annex) || !isHex(annex))) {
     throw new Error('ExpectedAnnexHexStringToCalculateV1HashToSign');
   }

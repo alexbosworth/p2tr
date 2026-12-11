@@ -19,6 +19,6 @@ const scriptTree = require('./script_tree');
     hash: <Hash of Tree Hex Encoded String>
   }
 */
-module.exports = ({branches}) => {
+module.exports = ({branches} = {}) => {
   return {hash: scriptTree({branches}).hash};
 };

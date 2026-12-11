@@ -67,7 +67,11 @@ const tests = [
       internal_key: '0000000000000000000000000000000000000000000000000000000000000005',
     },
     description: 'An internal key that is a point on the curve is expected',
-    error: 'ExpectedValidInternalPublicKeyToDeriveV1OutputScript',
+    error: 'ExpectedValidPublicKeyToCalculateTweakHash',
+  },
+  {
+    description: 'Arguments are expected',
+    error: 'ExpectedPublicKeyHexStringToCalculateTweakHash',
   },
 ];
 

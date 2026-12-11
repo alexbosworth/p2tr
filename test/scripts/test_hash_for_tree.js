@@ -1,4 +1,5 @@
 const {deepEqual} = require('node:assert').strict;
+const {equal} = require('node:assert').strict;
 const test = require('node:test');
 const {throws} = require('node:assert').strict;
 
@@ -16,6 +17,15 @@ const pairCycle = [[]];
 
 selfCycle.push(selfCycle);
 pairCycle[0].push(pairCycle);
+
+// Reference the same branch on both sides of a number of tree levels
+const shared = depth => [...Array(depth)].reduce(branch => {
+  return [branch, branch];
+},
+[{script: '51'}, {script: '52'}]);
+
+// A branch that is at the maximum depth when a level below the root
+const deep = nested(127);
 
 const tests = [
   {
@@ -138,6 +148,22 @@ const tests = [
     description: 'Branches that contain each other are not expected',
     error: 'ExpectedAcyclicBranchesToDeriveScriptTree',
   },
+  {
+    args: {branches: shared(16)},
+    description: 'Derive the hash of a tree of shared branches',
+    expected: {
+      hash: '07d239bf3f5157b9a283bf0de6b11484b65b1e977e6b231536a2635f0dd2a2ed',
+    },
+  },
+  {
+    args: {branches: [deep, [deep, {script: '53'}]]},
+    description: 'A shared branch cannot go deeper than the maximum depth',
+    error: 'ExpectedTreeDepthWithinLimitToDeriveScriptTree',
+  },
+  {
+    description: 'Arguments are expected',
+    error: 'ExpectedArrayOfBranchesToDeriveScriptTree',
+  },
 ];
 
 tests.forEach(({args, description, error, expected}) => {
@@ -152,4 +178,32 @@ tests.forEach(({args, description, error, expected}) => {
 
     return end();
   });
+});
+
+test('Shared branches are only derived a single time', (t, end) => {
+  // Count the script reads of a leaf at the bottom of a number of levels
+  const readsFor = depth => {
+    const reads = [];
+
+    const leaf = {
+      get script() {
+        reads.push(depth);
+
+        return '51';
+      },
+    };
+
+    const pair = [leaf, {script: '52'}];
+
+    hashForTree({
+      branches: [...Array(depth)].reduce(branch => [branch, branch], pair),
+    });
+
+    return reads.length;
+  };
+
+  // A leaf in shared branches is read as many times as when it is unshared
+  equal(readsFor(16), readsFor(0), 'Got a single derivation of the leaf');
+
+  return end();
 });

@@ -13,6 +13,14 @@
   "engines": {
     "node": ">=22"
   },
+  "files": [
+    "CHANGELOG.md",
+    "index.js",
+    "keys",
+    "scripts",
+    "transactions",
+    "varuint"
+  ],
   "keywords": [
     "bitcoin",
     "taproot"
@@ -22,10 +30,10 @@
   "name": "p2tr",
   "repository": {
     "type": "git",
-    "url": "https://github.com/alexbosworth/p2tr.git"
+    "url": "git+https://github.com/alexbosworth/p2tr.git"
   },
   "scripts": {
     "test": "node --experimental-test-coverage --test"
   },
-  "version": "5.0.0"
+  "version": "5.1.0"
 }

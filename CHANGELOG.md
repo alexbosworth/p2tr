@@ -1,5 +1,9 @@
 # Versions
 
+## 5.1.0
+
+- `signLeafHash`: Add method to sign a hash for a script path spend
+
 ## 5.0.0
 
 ### Breaking Changes

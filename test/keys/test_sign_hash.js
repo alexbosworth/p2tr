@@ -1,14 +1,31 @@
+const {createHash} = require('node:crypto');
 const {equal} = require('node:assert').strict;
 const test = require('node:test');
 const {throws} = require('node:assert').strict;
 
-const {verifySchnorr} = require('tiny-secp256k1');
+const ecc = require('tiny-secp256k1');
 
 const {signHash} = require('./../../');
 const {v1OutputScript} = require('./../../');
 
 const hexAsBuffer = hex => Buffer.from(hex, 'hex');
+const isZeroed = buffer => buffer.every(n => n === 0);
+const modulePath = require.resolve('./../../keys/sign_hash');
 const outputKey = script => script.slice('5120'.length);
+const sha256 = preimage => createHash('sha256').update(preimage).digest();
+const {signSchnorr} = ecc;
+const {verifySchnorr} = ecc;
+
+// Load the method again so that it picks up mocked curve methods
+const reloaded = () => {
+  delete require.cache[modulePath];
+
+  const method = require(modulePath);
+
+  delete require.cache[modulePath];
+
+  return method;
+};
 
 // Keys and hashes from the BIP 341 wallet test vectors key path spending data
 const tests = [
@@ -159,4 +176,84 @@ tests.forEach(({args, description, error}) => {
 
     return end();
   });
+});
+
+// Valid arguments for a key that has an odd public key
+const signing = {
+  private_key: '0b432b2677937381aef05bb02a66ecd012773062cf3fa2549e44f58ed2401710',
+  public_key: '0325d1dff95105f5253c4022f628a996ad3a0d95fbf21d468a1b33f8c160d8f517',
+  sign_hash: '325a644af47e8a5a2591cda0ab0723978537318f10e6a63d4eed783b96a71a4d',
+};
+
+test('Key bytes are cleared after signing', (t, end) => {
+  const seen = [];
+
+  // Keep references to the key and entropy that are passed to sign
+  t.mock.method(ecc, 'signSchnorr', (hash, key, entropy) => {
+    seen.push(entropy, key);
+
+    equal(seen.some(isZeroed), false, 'Got a key and entropy to sign with');
+
+    return signSchnorr(hash, key, entropy);
+  });
+
+  const {script} = v1OutputScript({internal_key: signing.public_key});
+
+  const {signature} = reloaded()(signing);
+
+  const isValid = verifySchnorr(
+    hexAsBuffer(signing.sign_hash),
+    hexAsBuffer(outputKey(script)),
+    hexAsBuffer(signature)
+  );
+
+  equal(isValid, true, 'Got a valid signature for the output key');
+  equal(seen.length, 2, 'Got a single signing');
+  equal(seen.every(isZeroed), true, 'Got cleared key and entropy bytes');
+
+  return end();
+});
+
+test('A tweak that negates the private key is not signed with', (t, end) => {
+  const seen = [];
+
+  // Adding a tweak that negates the key results in no key
+  t.mock.method(ecc, 'privateAdd', key => {
+    seen.push(key);
+
+    return null;
+  });
+
+  throws(
+    () => reloaded()(signing),
+    new Error('ExpectedValidTweakedPrivateKeyToSignHash'),
+    'Got expected err'
+  );
+
+  equal(seen.length, 1, 'Got a tweak attempt');
+  equal(seen.every(isZeroed), true, 'Got cleared bytes after an error');
+
+  return end();
+});
+
+test('A signature that fails to verify is not returned', (t, end) => {
+  const seen = [];
+
+  t.mock.method(ecc, 'signSchnorr', (hash, key, entropy) => {
+    seen.push(entropy, key);
+
+    // Return a signature that is for a different hash
+    return signSchnorr(sha256(hash), key, entropy);
+  });
+
+  throws(
+    () => reloaded()(signing),
+    new Error('ExpectedValidSignatureForOutputKeyToSignHash'),
+    'Got expected err'
+  );
+
+  equal(seen.length, 2, 'Got a signing attempt');
+  equal(seen.every(isZeroed), true, 'Got cleared bytes after an error');
+
+  return end();
 });

@@ -74,6 +74,8 @@ Sign with a tweaked private key
 
 Public keys are expected to match the private key, compressed or x-only
 
+The hash to sign is expected to be from v1HashToSign with no leaf script
+
 Signatures exclude the sighash byte, append it for non-default sighashes
 
     {
@@ -81,6 +83,29 @@ Signatures exclude the sighash byte, append it for non-default sighashes
       private_key: <Internal Private Key Hex String>
       public_key: <Internal Public Key Hex String>
       sign_hash: <Hash to Sign Hex String>
+    }
+
+    @throws
+    <Error>
+
+    @returns
+    {
+      signature: <Signature Hex String>
+    }
+
+### `signLeafHash`
+
+Sign for a script path spend with the private key of a leaf script key
+
+The hash to sign is expected to be from v1HashToSign with the leaf script
+
+The private key is expected as is, not tweaked or negated for key parity
+
+Signatures exclude the sighash byte, append it for non-default sighashes
+
+    {
+      private_key: <Leaf Script Key Private Key Hex String>
+      sign_hash: <Script Path Spend Hash to Sign Hex String>
     }
 
     @throws

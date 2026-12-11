@@ -23,6 +23,8 @@ const xOnly = key => key.slice(lowSign.length);
 
   Public keys are expected to match the private key, compressed or x-only
 
+  The hash to sign is expected to be from v1HashToSign with no leaf script
+
   Signatures exclude the sighash byte, append it for non-default sighashes
 
   {
